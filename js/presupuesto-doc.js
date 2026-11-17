@@ -152,7 +152,7 @@ const PresupuestoDoc = (() => {
         const mo = porTipo('mano_obra');
         const rp = porTipo('repuesto');
 
-        // Cada servicio o repuesto con su valor al lado (IVA incluido, igual que los totales)
+        // Cada servicio o repuesto con su valor al lado (valores netos; el IVA se suma en los totales)
         const lista = (arr) => `<table class="pdoc-items">${arr.map(i =>
             `<tr><td class="b">•</td>
                  <td>${_esc(i.descripcion)}${Number(i.cantidad) !== 1 ? ` (x${_cant(i.cantidad)})` : ''}</td>
@@ -212,8 +212,8 @@ const PresupuestoDoc = (() => {
 
             <h2 class="pdoc-sec">Valores</h2>
             <table class="pdoc-valores">
-                ${mo.length ? filaValor('Mano de obra (IVA incl.)', suma(mo)) : ''}
-                ${rp.length ? filaValor('Repuestos y materiales (IVA incl.)', suma(rp)) : ''}
+                ${mo.length ? filaValor('Mano de obra (neto)', suma(mo)) : ''}
+                ${rp.length ? filaValor('Repuestos y materiales (neto)', suma(rp)) : ''}
             </table>
             <div class="pdoc-totales">
                 <div><span>NETO:</span><span>${_clp(d.neto)}.-</span></div>

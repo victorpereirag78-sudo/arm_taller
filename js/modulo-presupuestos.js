@@ -557,7 +557,7 @@ const ModuloPresupuestos = (() => {
                 <input class="tll-input" id="prs-i-cantidad" type="number" min="0.5" step="0.5" value="1">
             </div>
             <div class="tll-field">
-                <label>Precio unit.</label>
+                <label>Precio unit. (neto, sin IVA)</label>
                 <input class="tll-input" id="prs-i-precio" type="number" min="0" value="0">
             </div>
             <div class="tll-field">
@@ -598,7 +598,9 @@ const ModuloPresupuestos = (() => {
             });
             document.getElementById('prs-i-repuesto').addEventListener('change', (e) => {
                 const o = e.target.selectedOptions[0];
-                if (o?.dataset.precio) document.getElementById('prs-i-precio').value = o.dataset.precio;
+                // El precio de venta del repuesto lleva IVA; en el presupuesto se ingresa neto
+                if (o?.dataset.precio) document.getElementById('prs-i-precio').value =
+                    Math.round(Number(o.dataset.precio) / (1 + IVA_TASA));
                 if (o?.dataset.costo)  document.getElementById('prs-i-costo').value  = o.dataset.costo;
             });
             document.getElementById('prs-i-agregar').addEventListener('click', _agregarItem);
@@ -720,18 +722,22 @@ const ModuloPresupuestos = (() => {
         if (!cont) return;
 
         const incluidos = items.filter(i => !i.opcional);
-        const total  = incluidos.reduce((s, i) => s + _num(i.subtotal), 0);
+        // Los precios son NETO: el IVA se suma encima
+        const bruto  = incluidos.reduce((s, i) => s + _num(i.subtotal), 0);
+        const desc   = _num(_abierto && _abierto.descuento);
+        const neto   = Math.max(bruto - desc, 0);
+        const iva    = Math.round(neto * IVA_TASA);
+        const total  = neto + iva;
         const costo  = incluidos.reduce((s, i) => s + Math.round(_num(i.cantidad) * _num(i.costo_unitario)), 0);
         const opcional = items.filter(i => i.opcional).reduce((s, i) => s + _num(i.subtotal), 0);
-        const neto   = Math.round(total / (1 + IVA_TASA));
-        const margen = total - costo;
-        const pct    = total > 0 ? margen / total * 100 : 0;
+        const margen = neto - costo;
+        const pct    = neto > 0 ? margen / neto * 100 : 0;
 
         cont.innerHTML = `
             <span style="display:flex;justify-content:space-between">
                 <span>Neto</span><strong>${fmtCLP(neto)}</strong></span>
             <span style="display:flex;justify-content:space-between">
-                <span>IVA ${Math.round(IVA_TASA * 100)}%</span><strong>${fmtCLP(total - neto)}</strong></span>
+                <span>IVA ${Math.round(IVA_TASA * 100)}%</span><strong>${fmtCLP(iva)}</strong></span>
             <span style="display:flex;justify-content:space-between;font-size:1.05rem;margin-top:0.2rem">
                 <span>Total</span><strong style="color:var(--accent)">${fmtCLP(total)}</strong></span>
             ${opcional > 0 ? `
@@ -744,7 +750,7 @@ const ModuloPresupuestos = (() => {
             <span style="display:flex;justify-content:space-between;font-size:0.9rem">
                 <span>Margen del presupuesto</span>
                 <strong style="color:${_colorMargen(pct)}">${fmtCLP(margen)} · ${pct.toFixed(1)}%</strong></span>
-            ${pct < 0 && total > 0 ? `
+            ${pct < 0 && neto > 0 ? `
             <div class="tll-recep-notfound" style="margin-top:0.5rem">
                 Estás cotizando <strong>bajo el costo</strong> de los repuestos.
             </div>` : ''}`;
