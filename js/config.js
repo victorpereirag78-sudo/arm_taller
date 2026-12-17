@@ -153,6 +153,14 @@ const MODULOS_CATALOGO = {
         paneles: ['panel-comisiones']
     },
 
+    movimientos: {
+        nombre: 'Control de movimientos',
+        icono: '📒',
+        descripcion: 'Planilla diaria de trabajos por técnico con su medio de pago, resumen semanal para pagar a los técnicos y catálogo de trabajos.',
+        plan: 'profesional', requiere: ['empleados'], estado: 'ok',
+        paneles: ['panel-movimientos', 'panel-resumen-semanal', 'panel-trabajos']
+    },
+
     agenda: {
         nombre: 'Agenda de citas',
         icono: '📅',
@@ -240,17 +248,20 @@ const ROL_MODULOS = {
         'panel-ventas', 'panel-caja', 'panel-cxc', 'panel-inventario',
         'panel-proveedores', 'panel-compras', 'panel-cxp', 'panel-gastos',
         'panel-empleados', 'panel-comisiones',
+        'panel-movimientos', 'panel-resumen-semanal', 'panel-trabajos',
         'panel-reportes', 'panel-dte',
         'panel-taller', 'panel-usuarios', 'panel-modulos', 'panel-importador'
     ],
     'jefe_taller': [
         'panel-dashboard', 'panel-recepcion', 'panel-ordenes', 'panel-presupuestos',
         'panel-clientes', 'panel-vehiculos', 'panel-agenda', 'panel-mantenciones',
-        'panel-inventario', 'panel-empleados', 'panel-comisiones', 'panel-gastos', 'panel-reportes'
+        'panel-inventario', 'panel-empleados', 'panel-comisiones', 'panel-gastos', 'panel-reportes',
+        'panel-movimientos', 'panel-resumen-semanal', 'panel-trabajos'
     ],
     'recepcion': [
         'panel-dashboard', 'panel-recepcion', 'panel-ordenes', 'panel-presupuestos',
-        'panel-clientes', 'panel-vehiculos', 'panel-agenda', 'panel-mantenciones'
+        'panel-clientes', 'panel-vehiculos', 'panel-agenda', 'panel-mantenciones',
+        'panel-movimientos'
     ],
     'mecanico': [
         'panel-ordenes'
@@ -263,11 +274,12 @@ const ROL_MODULOS = {
         'panel-inventario', 'panel-proveedores', 'panel-compras'
     ],
     'cajero': [
-        'panel-dashboard', 'panel-caja', 'panel-ventas', 'panel-cxc', 'panel-clientes'
+        'panel-dashboard', 'panel-caja', 'panel-ventas', 'panel-cxc', 'panel-clientes',
+        'panel-movimientos'
     ],
     'contador': [
         'panel-dashboard', 'panel-caja', 'panel-cxc', 'panel-cxp', 'panel-gastos',
-        'panel-compras', 'panel-comisiones', 'panel-reportes', 'panel-dte'
+        'panel-compras', 'panel-comisiones', 'panel-resumen-semanal', 'panel-reportes', 'panel-dte'
     ],
     'lector': [
         'panel-dashboard', 'panel-ordenes', 'panel-clientes', 'panel-vehiculos',
@@ -307,6 +319,9 @@ const PANEL_INFO = {
     'panel-gastos':       { titulo: 'Gastos',             tag: 'admin',      label: 'FINANZAS'  },
     'panel-empleados':    { titulo: 'Empleados',          tag: 'clientes',   label: 'PERSONAL'  },
     'panel-comisiones':   { titulo: 'Comisiones',         tag: 'ventas',     label: 'PERSONAL'  },
+    'panel-movimientos':  { titulo: 'Control de movimientos', tag: 'ventas', label: 'DIARIO'    },
+    'panel-resumen-semanal': { titulo: 'Resumen semanal', tag: 'ventas',     label: 'PAGO SEMANAL' },
+    'panel-trabajos':     { titulo: 'Trabajos',           tag: 'ordenes',    label: 'CATÁLOGO'  },
     'panel-reportes':     { titulo: 'Reportes',           tag: 'admin',      label: 'ANÁLISIS'  },
     'panel-dte':          { titulo: 'Facturación',        tag: 'ventas',     label: 'SII'       },
     'panel-taller':       { titulo: 'Mi taller',          tag: 'admin',      label: 'ADMIN'     },

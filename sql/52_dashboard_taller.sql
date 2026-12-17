@@ -95,7 +95,7 @@ begin
                coalesce(sum(l.cantidad) filter (where l.ts >= v_t60 and l.ts < v_t30), 0) as unidades_prev,
                coalesce(sum(l.monto)    filter (where l.ts >= v_t60 and l.ts < v_t30), 0) as monto_prev
           from lin l
-          left join taller_repuestos p on p.empresa_id = p_empresa_id and p.codigo = l.codigo
+          join taller_repuestos p on p.empresa_id = p_empresa_id and p.codigo = l.codigo
          where l.ts >= v_t60
          group by l.codigo
         having sum(l.cantidad) filter (where l.ts >= v_t30) > 0
