@@ -407,7 +407,7 @@ const ModuloCierreSemanal = (() => {
 
     /** Termina una acción sobre un pago: recarga el Resumen y vuelve a abrir el cierre actualizado. */
     async function _volver(c) {
-        await _ctx.alCambiar();
+        await _ctx?.alCambiar?.();   // sin _ctx si se abrió el cierre desde el Dashboard antes de cargar el Resumen
         await ver(c.id);
     }
 
@@ -575,7 +575,7 @@ const ModuloCierreSemanal = (() => {
                 });
                 avisar('Semana reabierta');
                 cerrarModal();
-                await _ctx.alCambiar();
+                await _ctx?.alCambiar?.();
             } catch (err) {
                 console.error('[CierreSemanal] reabrir:', err);
                 btn.disabled = false;

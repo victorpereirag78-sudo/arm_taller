@@ -150,6 +150,10 @@ function mostrarPanel(panelId) {
     if (PANEL_INIT[panelId] && !_panelesIniciados.has(panelId)) {
         _panelesIniciados.add(panelId);
         PANEL_INIT[panelId]();
+    } else if (panelId === 'panel-dashboard' && typeof ModuloDashboard !== 'undefined') {
+        // Al volver al Dashboard se pone al día el aviso de pagos pendientes
+        // (pudo pagarse algo en el Resumen semanal mientras tanto).
+        ModuloDashboard.refrescarAviso();
     }
 }
 

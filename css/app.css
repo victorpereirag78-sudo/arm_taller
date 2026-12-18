@@ -1690,6 +1690,36 @@ input::-webkit-list-button { color: var(--text-primary, #f0f4ff); }
 .dsh-vacio { font-size: 0.8rem; color: var(--text-muted); padding: 1.2rem 0; text-align: center; }
 .dsh-mono { font-family: var(--font-mono); }
 
+/* Aviso de pagos pendientes a técnicos (cierres semanales · sql/58) */
+.dsh-aviso {
+    display: grid; grid-template-columns: minmax(180px, max-content) minmax(0, 1fr);
+    gap: 0.6rem 1.6rem; align-items: start; margin-bottom: 1rem;
+    padding: 0.85rem 1.1rem; border-radius: var(--radius); border: 1px solid rgba(245,158,11,0.4);
+    background: linear-gradient(180deg, rgba(245,158,11,0.09), rgba(245,158,11,0.03)), var(--bg-card);
+}
+.dsh-aviso-titulo {
+    font-family: var(--font-mono); font-size: 0.64rem; letter-spacing: 0.07em;
+    text-transform: uppercase; color: #fbbf24;
+}
+.dsh-aviso-monto { font-size: 1.6rem; line-height: 1.2; font-weight: 600; color: #fbbf24; font-variant-numeric: tabular-nums; }
+.dsh-aviso-sub { font-size: 0.7rem; color: var(--text-muted); line-height: 1.4; }
+.dsh-aviso-detalle { min-width: 0; display: flex; flex-direction: column; gap: 0.55rem; }
+.dsh-aviso-cierre + .dsh-aviso-cierre { padding-top: 0.55rem; border-top: 1px solid rgba(245,158,11,0.18); }
+.dsh-aviso-cab {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap;
+    font-size: 0.8rem;
+}
+.dsh-aviso-edad { margin-left: 0.4rem; font-size: 0.72rem; color: var(--text-muted); }
+.dsh-aviso-pagos {
+    display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; margin-top: 0.2rem;
+    font-size: 0.78rem; color: var(--text-secondary);
+}
+.dsh-aviso-pagos b { margin-left: 0.25rem; color: var(--text-primary); font-family: var(--font-mono); font-weight: 500; }
+@media (max-width: 760px) {
+    .dsh-aviso { grid-template-columns: minmax(0, 1fr); padding: 0.8rem 0.85rem; }
+    .dsh-aviso-monto { font-size: 1.3rem; }
+}
+
 /* Selector Unidades / Monto */
 .dsh-seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; flex-shrink: 0; }
 .dsh-seg button {

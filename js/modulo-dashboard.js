@@ -22,8 +22,11 @@ const ModuloDashboard = (() => {
         'sin categoría': 'Sin categoría'
     };
 
+    const MAX_CIERRES_AVISO = 4;   // cierres que lista el aviso de pagos pendientes
+
     let _data = null;
     let _ordenes = [];
+    let _pagosPend = [];   // cierres con pagos de técnicos sin pagar (sql/58)
     let _modoTop = 'unidades';
     let _resizeT = null;
     let _iniciado = false;
@@ -58,14 +61,15 @@ const ModuloDashboard = (() => {
         if (btn) btn.disabled = true;
         try {
             const eid = window.appData.usuario.empresa_id;
-            const [res, ots] = await Promise.all([
+            const [res, ots, pagos] = await Promise.all([
                 db.rpc('fn_dashboard_taller', { p_empresa_id: eid }),
                 db.from('taller_ordenes')
                   .select('numero, estado, motivo_ingreso, fecha_ingreso, taller_vehiculos(patente, marca, modelo), taller_clientes(nombre)')
                   .eq('empresa_id', eid)
                   .not('estado', 'in', '("entregada","anulada","rechazado")')
                   .order('fecha_ingreso', { ascending: false })
-                  .limit(8)
+                  .limit(8),
+                _traerPagosPendientes()
             ]);
             if (res.error) throw res.error;
             if (!res.data?.ok) throw new Error(res.data?.error || 'Sin datos');
@@ -73,6 +77,7 @@ const ModuloDashboard = (() => {
 
             _data = res.data;
             _ordenes = ots.data || [];
+            _pagosPend = pagos;
             _render();
         } catch (err) {
             console.error('[Dashboard]', err);
@@ -96,6 +101,7 @@ const ModuloDashboard = (() => {
              <span class="dsh-head-nota">comparado con los 30 días anteriores</span>`;
 
         const filas = [
+            `<div id="dsh-aviso">${_avisoPagos()}</div>`,
             _kpis(verPlata, verInv),
             _fila('dsh-grid--21', [
                 verPlata && _cardIngresos(),
@@ -119,6 +125,87 @@ const ModuloDashboard = (() => {
         if (!ok.length) return '';
         const cls = ok.length === 1 ? 'dsh-grid--1' : (ok.length === 2 && clase === 'dsh-grid--111' ? 'dsh-grid--11' : clase);
         return `<div class="dsh-grid ${cls}">${ok.join('')}</div>`;
+    }
+
+    // ── Aviso: pagos pendientes a técnicos ────────────────────────
+    // Lee los cierres semanales (sql/58) que aún tienen técnicos sin pagar. Solo lo
+    // ve quien puede abrir el Resumen semanal (rol + módulo Control de movimientos);
+    // sin sql/58 el dashboard sigue igual, sin el aviso.
+    async function _traerPagosPendientes() {
+        if (!_puede('panel-resumen-semanal')) return [];
+        try {
+            const { data, error } = await db.from('taller_cierres_semanales')
+                .select('id, desde, hasta, pagos:taller_cierres_pagos!inner(id, tecnico_id, tecnico_nombre, total_pagar)')
+                .eq('empresa_id', window.appData.usuario.empresa_id)
+                .eq('estado', 'cerrado')
+                .eq('pagos.estado_pago', 'pendiente')
+                .gt('pagos.total_pagar', 0)        // un pago en $0 no es plata por pagar
+                .order('desde', { ascending: true });  // el más atrasado primero
+            if (error) throw error;
+            return data || [];
+        } catch (err) {
+            console.warn('[Dashboard] Pagos pendientes no disponibles:', err.message);
+            return [];
+        }
+    }
+
+    /** Al volver al Dashboard (ya iniciado) se pone al día solo el aviso: se pudo pagar en el Resumen semanal. */
+    async function refrescarAviso() {
+        if (!_data || !document.getElementById('dsh-aviso')) return;
+        _pagosPend = await _traerPagosPendientes();
+        const el = document.getElementById('dsh-aviso');
+        if (el) el.innerHTML = _avisoPagos();
+    }
+
+    function _avisoPagos() {
+        if (!_pagosPend.length) return '';
+        const pagos = _pagosPend.flatMap(c => c.pagos);
+        const total = pagos.reduce((s, p) => s + (Number(p.total_pagar) || 0), 0);
+        const tecnicos = new Set(pagos.map(p => p.tecnico_id)).size;
+        const nCierres = _pagosPend.length;
+        const lista = _pagosPend.slice(0, MAX_CIERRES_AVISO);
+        const resto = nCierres - lista.length;
+
+        const bloques = lista.map(c => `
+            <div class="dsh-aviso-cierre">
+                <div class="dsh-aviso-cab">
+                    <span>
+                        <strong>Cierre ${esc(_fechaCorta(c.desde))} – ${esc(_fechaCorta(c.hasta))}</strong>
+                        <span class="dsh-aviso-edad">${esc(_terminoHace(c.hasta))}</span>
+                    </span>
+                    <button type="button" class="dsh-link" data-cierre="${esc(c.id)}">Ver y pagar →</button>
+                </div>
+                <div class="dsh-aviso-pagos">${c.pagos.map(p => `
+                    <span>${esc(p.tecnico_nombre)} <b>${fmtCLP(p.total_pagar)}</b></span>`).join('')}
+                </div>
+            </div>`).join('');
+
+        return `
+        <section class="dsh-aviso" aria-label="Pagos pendientes a técnicos">
+            <div class="dsh-aviso-resumen">
+                <div class="dsh-aviso-titulo">⚠ Pagos pendientes a técnicos</div>
+                <div class="dsh-aviso-monto">${fmtCLP(total)}</div>
+                <div class="dsh-aviso-sub">
+                    ${_n(pagos.length)} ${pagos.length === 1 ? 'pago' : 'pagos'} ·
+                    ${_n(tecnicos)} ${tecnicos === 1 ? 'técnico' : 'técnicos'} ·
+                    ${_n(nCierres)} ${nCierres === 1 ? 'cierre' : 'cierres'}
+                </div>
+            </div>
+            <div class="dsh-aviso-detalle">
+                ${bloques}
+                ${resto > 0 ? `<div class="dsh-pie">Y ${_n(resto)} ${resto === 1 ? 'cierre más' : 'cierres más'} ·
+                    ${_linkPanel('panel-resumen-semanal', 'Ver Resumen semanal →')}</div>` : ''}
+            </div>
+        </section>`;
+    }
+
+    /** "terminó hace 7 días", contado desde el fin del periodo hasta hoy (fecha de Chile que entrega el servidor). */
+    function _terminoHace(hasta) {
+        const n = Math.round((_fecha(_data.hoy) - _fecha(hasta)) / 86400000);
+        if (isNaN(n) || n < 0) return '';
+        if (n === 0) return 'terminó hoy';
+        if (n === 1) return 'terminó ayer';
+        return `terminó hace ${n} días`;
     }
 
     // ── Indicadores ───────────────────────────────────────────────
@@ -583,8 +670,17 @@ const ModuloDashboard = (() => {
             card.outerHTML = _cardTop(verPlata);
             return;
         }
+        const cierre = e.target.closest('[data-cierre]');
+        if (cierre) { _abrirCierre(cierre.dataset.cierre); return; }
         const ir = e.target.closest('[data-ir]');
         if (ir && typeof mostrarPanel === 'function') mostrarPanel(ir.dataset.ir);
+    }
+
+    /** Lleva al Resumen semanal y abre el cierre con pagos pendientes para pagarlo ahí mismo. */
+    function _abrirCierre(id) {
+        if (typeof mostrarPanel !== 'function' || typeof ModuloCierreSemanal === 'undefined') return;
+        mostrarPanel('panel-resumen-semanal');
+        ModuloCierreSemanal.ver(id);
     }
 
     function _linkPanel(panel, texto) {
@@ -677,6 +773,6 @@ const ModuloDashboard = (() => {
     }
 
     // ── API pública ───────────────────────────────────────────────
-    return { init, recargar: _cargar };
+    return { init, recargar: _cargar, refrescarAviso };
 
 })();
