@@ -1956,3 +1956,66 @@ input::-webkit-list-button { color: var(--text-primary, #f0f4ff); }
     .ace-extra .ace-x-prec { grid-column: 1 / 3; }
     .ace-extra .ace-x-del { grid-row: 1; grid-column: 3; }
 }
+
+/* ── Cierre y pago semanal (sql/58) ─────────────────────────────── */
+.cs-banner {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap;
+    margin: 0 0 0.9rem; padding: 0.7rem 0.95rem; border-radius: var(--radius-sm); border: 1px solid;
+}
+.cs-banner--ok   { background: rgba(74,222,128,0.07);  border-color: rgba(74,222,128,0.35); }
+.cs-banner--pend { background: rgba(245,158,11,0.08);  border-color: rgba(245,158,11,0.4); }
+.cs-chip {
+    display: inline-block; font-size: 0.66rem; font-weight: 600; padding: 0.12rem 0.55rem; margin-left: 0.35rem;
+    border-radius: 999px; border: 1px solid; white-space: nowrap; vertical-align: middle;
+}
+.cs-chip--ok   { color: #4ade80; background: rgba(74,222,128,0.08); border-color: rgba(74,222,128,0.3); }
+.cs-chip--pend { color: #f59e0b; background: rgba(245,158,11,0.08); border-color: rgba(245,158,11,0.35); }
+.cs-pos { color: #4ade80; }
+.cs-neg { color: #f87171; }
+.cs-alerta { color: #f59e0b; font-size: 0.74rem; }
+.cs-aviso {
+    margin-bottom: 0.9rem; padding: 0.6rem 0.85rem; border-radius: var(--radius-sm); font-size: 0.78rem;
+    background: var(--accent-glow); border: 1px solid var(--accent); color: var(--text-secondary);
+}
+.cs-lista { display: flex; flex-direction: column; gap: 0.7rem; max-height: 46vh; overflow-y: auto; padding-right: 0.2rem; }
+.cs-tec { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.75rem 0.9rem; background: var(--bg-card); }
+.cs-tec-cab, .cs-tec-fila { display: flex; align-items: flex-end; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; }
+.cs-tec-cab { align-items: flex-start; margin-bottom: 0.55rem; }
+.cs-tec-fila .tll-field { flex: 1 1 170px; margin: 0; }
+.cs-tec-pago { margin-top: 0.6rem; align-items: center; justify-content: flex-start; }
+.cs-tec-pago .tll-select { max-width: 190px; }
+.cs-monto { text-align: right; min-width: 110px; }
+.cs-monto span { display: block; font-family: var(--font-mono); font-size: 0.6rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-muted); }
+.cs-monto strong { font-size: 1.05rem; }
+.cs-monto--pagar strong { font-size: 1.2rem; color: var(--text-primary); }
+.cs-chk { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.82rem; cursor: pointer; }
+.cs-caja { display: block; margin-top: 0.7rem; }
+.cs-totales {
+    display: flex; flex-wrap: wrap; gap: 0.5rem 1.4rem; align-items: baseline; margin-top: 0.9rem;
+    padding: 0.7rem 0.9rem; border-radius: var(--radius-sm); background: var(--bg-hover); font-size: 0.82rem;
+}
+.cs-totales strong { margin-left: 0.3rem; }
+.cs-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.6rem; margin-bottom: 0.9rem; }
+.cs-resumen > div {
+    border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.5rem 0.7rem; background: var(--bg-card);
+    font-family: var(--font-mono); font-size: 0.6rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-muted);
+}
+.cs-resumen strong { display: block; margin-top: 0.15rem; font-family: var(--font-body); font-size: 1rem; letter-spacing: 0; text-transform: none; color: var(--text-primary); }
+.cs-resumen--pend { border-color: rgba(245,158,11,0.45) !important; }
+.cs-lista--det { max-height: none; overflow: visible; padding-right: 0; }
+.cs-estado { text-align: right; }
+.cs-cifras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+.cs-cifras > div { min-width: 0; }
+.cs-cifras span { display: block; font-family: var(--font-mono); font-size: 0.6rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-muted); }
+.cs-cifras strong { font-size: 1rem; }
+.cs-cifras small { display: block; font-size: 0.7rem; color: var(--text-muted); margin-top: 0.1rem; }
+.cs-acciones { margin-top: 0.6rem; display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.cs-acciones .tll-btn { padding: 0.3rem 0.65rem; font-size: 0.74rem; }
+.cs-pie { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.cs-grande { text-align: center; font-size: 1.9rem; font-weight: 700; margin: 0.4rem 0 0.2rem; }
+@media (max-width: 640px) {
+    .cs-monto { text-align: left; }
+    .cs-lista { max-height: 52vh; }
+}
+
+.mov-cierre-aviso a { color: inherit; font-weight: 600; text-decoration: underline; }

@@ -170,6 +170,39 @@ const MovComun = (() => {
         return data?.[0] || null;
     }
 
+    // ── Cierre semanal (sql/58) ───────────────────────────────────
+    /** Cierre vigente que contiene la fecha, o null. Sin sql/58 no hay cierres: devuelve null. */
+    async function cierreDeFecha(fecha) {
+        try {
+            const { data, error } = await db.from('taller_cierres_semanales')
+                .select('id, desde, hasta')
+                .eq('empresa_id', window.appData.usuario.empresa_id)
+                .eq('estado', 'cerrado')
+                .lte('desde', fecha).gte('hasta', fecha).limit(1);
+            if (error) throw error;
+            return data?.[0] || null;
+        } catch (err) {
+            console.warn('[Movimientos] cierre de la fecha:', err.message);
+            return null;
+        }
+    }
+
+    /** Aviso "semana cerrada" para el panel de movimientos o de aceite. */
+    function avisoCierre(c) {
+        const puede = (window.appData.modulos || []).includes('panel-resumen-semanal');
+        return `<div class="tll-recep-notfound mov-cierre-aviso" style="margin-bottom:.8rem">
+            🔒 <strong>Semana cerrada</strong> (${esc(fmtFecha(c.desde))} al ${esc(fmtFecha(c.hasta))}).
+            No se pueden registrar ni anular trabajos de esas fechas.
+            ${puede ? '<a href="#" class="mov-ir-resumen">Reabrir en Resumen semanal</a>'
+                    : 'Pide a un administrador que reabra la semana.'}</div>`;
+    }
+
+    function enlazarAvisoCierre(cont) {
+        cont.querySelector('.mov-ir-resumen')?.addEventListener('click', (e) => {
+            e.preventDefault(); mostrarPanel('panel-resumen-semanal');
+        });
+    }
+
     // ── Impresión (ventana en blanco lista para imprimir o guardar PDF) ──
     const CSS_IMPRESION = `
         *{box-sizing:border-box} body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0;padding:24px;font-size:12px}
@@ -205,7 +238,8 @@ const MovComun = (() => {
         lbl, num, neto, fmtNum,
         iso, aFecha, hoy, sumarDias, sumarMeses, diasEntre, inicioSemana, rangoSemana, fmtDiaLargo,
         viscosidadDe, litrosDe, esAceite, esFiltro,
-        config, guardarConfig, tecnicos, usaCaja, usaInventario, usaMantenciones, cajaAbierta, imprimir
+        config, guardarConfig, tecnicos, usaCaja, usaInventario, usaMantenciones, cajaAbierta,
+        cierreDeFecha, avisoCierre, enlazarAvisoCierre, imprimir
     };
 
 })();

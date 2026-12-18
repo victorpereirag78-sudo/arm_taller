@@ -36,12 +36,15 @@ const ModuloResumenSemanal = (() => {
             <label class="mov-rango">Hasta <input class="tll-input" type="date" id="rs-hasta"></label>
             <div class="tll-toolbar-sep"></div>
             <button class="tll-btn tll-btn--ghost" id="rs-ajustes">⚙ Semana y comisión</button>
+            <button class="tll-btn tll-btn--ghost" id="rs-cerrar" style="display:none">🔒 Cerrar y pagar semana</button>
             <button class="tll-btn tll-btn--primary" id="rs-imprimir">🖨 Imprimir resumen</button>
         </div>
         <div class="mov-semana-txt" id="rs-titulo"></div>
+        <div id="rs-cierre-banner"></div>
         <div class="tll-kpis" id="rs-kpis"></div>
         <div id="rs-tabla" class="tll-tabla-wrap"></div>
-        <div class="mov-cols2" id="rs-pie"></div>`;
+        <div class="mov-cols2" id="rs-pie"></div>
+        <div id="rs-cierres"></div>`;
 
         _$('rs-prev').addEventListener('click', () => _mover(-1));
         _$('rs-next').addEventListener('click', () => _mover(1));
@@ -50,6 +53,7 @@ const ModuloResumenSemanal = (() => {
         _$('rs-hasta').addEventListener('change', _alCambiarRango);
         _$('rs-ajustes').addEventListener('click', _abrirAjustes);
         _$('rs-imprimir').addEventListener('click', _imprimirResumen);
+        _$('rs-cerrar').addEventListener('click', () => ModuloCierreSemanal.abrir());
 
         await recargar();
     }
@@ -112,12 +116,26 @@ const ModuloResumenSemanal = (() => {
             _renderKpis();
             _renderTabla();
             _renderPie();
+            // Cierre y pago (sql/58): banner, historial y estado de pago de cada técnico
+            await ModuloCierreSemanal.actualizar({ desde: _desde, hasta: _hasta, data: _data, cfg: _cfg, alCambiar: recargar });
+            _renderTabla();
         } catch (err) {
             console.error('[ResumenSemanal] cargar:', err);
             _$('rs-tabla').innerHTML = errorCarga(err, '54_movimientos_trabajo.sql', 'el resumen semanal');
             _$('rs-kpis').innerHTML = '';
             _$('rs-pie').innerHTML = '';
+            _$('rs-cierre-banner').innerHTML = '';
+            _$('rs-cierres').innerHTML = '';
         }
+    }
+
+    /** Etiqueta de pago bajo el nombre, cuando el rango visible es justo un cierre. */
+    function _chipPago(tecnicoId) {
+        const e = ModuloCierreSemanal.estadoDe(tecnicoId);
+        if (!e) return '';
+        return e === 'pagado'
+            ? ' <span class="cs-chip cs-chip--ok">Pagado</span>'
+            : ' <span class="cs-chip cs-chip--pend">Pago pendiente</span>';
     }
 
     // ── Pintado ───────────────────────────────────────────────────
@@ -167,7 +185,7 @@ const ModuloResumenSemanal = (() => {
                         <div class="mov-sub">
                             ${x.pct != null
                                 ? `${esc(x.pct)}% sobre ${_data.base === 'neto' ? 'neto' : 'total'} · `
-                                : ''}<a href="#" class="rs-pct" data-id="${x.id}">${x.pct != null ? 'cambiar' : 'definir % de comisión'}</a>
+                                : ''}<a href="#" class="rs-pct" data-id="${x.id}">${x.pct != null ? 'cambiar' : 'definir % de comisión'}</a>${_chipPago(x.id)}
                         </div>
                     </td>
                     <td class="mov-num">${x.n}</td>

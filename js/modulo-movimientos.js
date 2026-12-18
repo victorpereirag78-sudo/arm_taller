@@ -18,6 +18,7 @@ const ModuloMovimientos = (() => {
     let _repuestos = [];
     let _movs      = [];
     let _caja      = null;
+    let _cierre    = null;          // cierre semanal que cubre la fecha (bloquea registrar y anular)
     let _guardando = false;
     let _temporizadorPatente = null;
 
@@ -172,6 +173,8 @@ const ModuloMovimientos = (() => {
                 .order('created_at', { ascending: false });
             if (error) throw error;
             _movs = data || [];
+            _cierre = await MovComun.cierreDeFecha(_fecha);
+            _pintarAviso();
             _renderKpis();
             _renderLista();
             _renderResumen();
@@ -327,7 +330,11 @@ const ModuloMovimientos = (() => {
         const av = _$('mov-aviso');
         const btn = _$('mov-reg');
         let bloquear = false;
-        if (_tecnicos.length === 0) {
+        if (_cierre) {
+            av.innerHTML = MovComun.avisoCierre(_cierre);
+            MovComun.enlazarAvisoCierre(av);
+            bloquear = true;
+        } else if (_tecnicos.length === 0) {
             av.innerHTML = `<div class="tll-recep-notfound" style="margin-bottom:.8rem">
                 No hay técnicos activos. Crea empleados con cargo <strong>Mecánico</strong> en
                 <strong>Empleados</strong> para poder registrar trabajos.</div>`;
@@ -420,7 +427,9 @@ const ModuloMovimientos = (() => {
                     <td style="text-align:right">
                         ${anulada
                             ? '<span class="tll-badge anulada">Anulada</span>'
-                            : `<button class="tll-btn tll-btn--ghost mov-anular" data-id="${m.id}">Anular</button>`}
+                            : _cierre
+                                ? '<span class="mov-cero" title="Semana cerrada: reábrela para anular">🔒</span>'
+                                : `<button class="tll-btn tll-btn--ghost mov-anular" data-id="${m.id}">Anular</button>`}
                     </td>
                 </tr>`;
             }).join('')}
