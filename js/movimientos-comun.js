@@ -217,6 +217,14 @@ const MovComun = (() => {
         .tot b{display:block;font-size:15px}
         .firmas{display:flex;gap:60px;margin-top:70px}
         .firmas div{flex:1;border-top:1px solid #111;text-align:center;padding-top:5px;font-size:11px}
+        .hoja{page-break-after:always} .hoja:last-child{page-break-after:auto}
+        .cab{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}
+        .cab .der{text-align:right;color:#555;font-size:11px;line-height:1.5}
+        .tecnico{font-size:14px;margin:4px 0 12px}
+        table.liq{width:55%;margin-left:auto;margin-top:6px}
+        table.liq tr.tp td{font-size:15px;font-weight:700;background:#f1f3f7}
+        .nota{color:#555;font-size:11px;margin-top:6px}
+        thead{display:table-header-group} tr{page-break-inside:avoid}
         @media print{body{padding:0}}`;
 
     function imprimir(titulo, cuerpoHtml) {

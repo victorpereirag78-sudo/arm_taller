@@ -2002,7 +2002,7 @@ input::-webkit-list-button { color: var(--text-primary, #f0f4ff); }
 }
 .cs-resumen strong { display: block; margin-top: 0.15rem; font-family: var(--font-body); font-size: 1rem; letter-spacing: 0; text-transform: none; color: var(--text-primary); }
 .cs-resumen--pend { border-color: rgba(245,158,11,0.45) !important; }
-.cs-lista--det { max-height: none; overflow: visible; padding-right: 0; }
+.cs-lista.cs-lista--det { max-height: none; overflow: visible; padding-right: 0; }
 .cs-estado { text-align: right; }
 .cs-cifras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
 .cs-cifras > div { min-width: 0; }

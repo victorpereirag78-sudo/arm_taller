@@ -363,7 +363,9 @@ const ModuloCierreSemanal = (() => {
                 <div class="cs-acciones">${pagado
                     ? `<button class="tll-btn tll-btn--ghost cs-deshacer" data-id="${esc(p.id)}">Deshacer pago</button>`
                     : `<button class="tll-btn tll-btn--primary cs-pagar-uno" data-id="${esc(p.id)}">Pagar</button>
-                       <button class="tll-btn tll-btn--ghost cs-ajustar" data-id="${esc(p.id)}">Ajustar</button>`}</div>
+                       <button class="tll-btn tll-btn--ghost cs-ajustar" data-id="${esc(p.id)}">Ajustar</button>`}
+                    <button class="tll-btn tll-btn--ghost cs-comprobante" data-id="${esc(p.id)}"
+                            title="Imprimir el comprobante de ${esc(p.tecnico_nombre)}">🖨 Comprobante</button></div>
             </div>`;
         };
 
@@ -389,7 +391,8 @@ const ModuloCierreSemanal = (() => {
                 ${r.pagados ? 'disabled title="Deshaz los pagos para poder reabrir la semana"' : ''}>Reabrir semana</button>
             <span style="flex:1"></span>
             <button class="tll-btn tll-btn--ghost" onclick="cerrarModal()">Cerrar</button>
-            <button class="tll-btn tll-btn--primary" id="cs-imprimir">🖨 Imprimir comprobante</button>
+            <button class="tll-btn tll-btn--ghost" id="cs-imprimir">🖨 Resumen del cierre</button>
+            <button class="tll-btn tll-btn--primary" id="cs-imprimir-tec">🖨 Comprobantes de los técnicos</button>
         </div>`, '960px');
 
         const pagoDe = (btn) => c.pagos.find(p => p.id === btn.dataset.id);
@@ -397,7 +400,9 @@ const ModuloCierreSemanal = (() => {
         document.querySelectorAll('.cs-ajustar').forEach(b => b.addEventListener('click', () => _ajustar(c, pagoDe(b))));
         document.querySelectorAll('.cs-deshacer').forEach(b => b.addEventListener('click', () => _deshacer(c, pagoDe(b))));
         _$('cs-reabrir').addEventListener('click', () => _reabrir(c));
+        document.querySelectorAll('.cs-comprobante').forEach(b => b.addEventListener('click', () => _imprimirTecnicos(c, [pagoDe(b)])));
         _$('cs-imprimir').addEventListener('click', () => _imprimir(c));
+        _$('cs-imprimir-tec').addEventListener('click', () => _imprimirTecnicos(c, c.pagos));
     }
 
     /** Termina una acción sobre un pago: recarga el Resumen y vuelve a abrir el cierre actualizado. */
@@ -614,6 +619,86 @@ const ModuloCierreSemanal = (() => {
             ${c.observacion ? `<div class="sub" style="margin-top:10px">Observación: ${esc(c.observacion)}</div>` : ''}
             <div class="firmas"><div>Preparado por</div><div>Revisado por</div></div>`;
         MovComun.imprimir('Cierre semanal', cuerpo);
+    }
+
+    // ── Comprobante individual por técnico ────────────────────────
+    // Es la hoja que se le entrega a cada técnico: el detalle de sus trabajos del
+    // periodo y la liquidación (comisión, ajuste, total a pagar). Como el periodo
+    // cerrado tiene el candado, los trabajos listados son los mismos que dieron
+    // las cifras congeladas del cierre.
+    async function _traerTrabajos(c) {
+        const { data, error } = await db.from('taller_movimientos_trabajo')
+            .select('tecnico_id, fecha, descripcion, patente, medio_pago, monto_mano_obra, venta:taller_ventas!venta_id(estado)')
+            .eq('empresa_id', _emp())
+            .in('tecnico_id', c.pagos.map(p => p.tecnico_id))
+            .gte('fecha', c.desde).lte('fecha', c.hasta)
+            .order('fecha').order('created_at');
+        if (error) throw error;
+        const por = new Map();
+        for (const m of data || []) {
+            if (m.venta?.estado === 'anulada') continue;
+            if (!por.has(m.tecnico_id)) por.set(m.tecnico_id, []);
+            por.get(m.tecnico_id).push(m);
+        }
+        return por;
+    }
+
+    function _hojaTecnico(c, p, filas) {
+        const taller = window.appData.empresa?.nombre || 'Taller';
+        const netoDe = (m) => MovComun.neto(m.monto_mano_obra);
+        const sNeto = filas.reduce((s, m) => s + netoDe(m), 0);
+        const sMo   = filas.reduce((s, m) => s + _num(m.monto_mano_obra), 0);
+        const base  = c.base === 'neto' ? 'mano de obra neta' : 'mano de obra total';
+        const ajuste = _num(p.ajuste);
+        const cuadra = filas.length === _num(p.n) && Math.abs(sNeto - _num(p.mo_neto)) < 1;
+        const pagado = p.estado_pago === 'pagado';
+
+        return `<div class="hoja">
+            <div class="cab">
+                <div><h1>Comprobante de pago a técnico</h1>
+                    <div class="sub">${esc(taller)}</div></div>
+                <div class="der">Cierre del ${esc(fmtFecha(c.desde))} al ${esc(fmtFecha(c.hasta))}<br>
+                    Emitido el ${esc(fmtFecha(MovComun.hoy()))}</div>
+            </div>
+            <div class="tecnico">Técnico: <b>${esc(p.tecnico_nombre)}</b></div>
+            <table>
+                <thead><tr><th>Fecha</th><th>Trabajo</th><th>Pago</th>
+                    <th class="n">M. obra neta</th><th class="n">IVA</th><th class="n">M. obra total</th></tr></thead>
+                <tbody>${filas.map(m => {
+                    const n = netoDe(m);
+                    return `<tr><td>${esc(_dia(m.fecha))}</td>
+                        <td>${esc(m.descripcion)}${m.patente ? ` · ${esc(m.patente)}` : ''}</td>
+                        <td>${esc(MovComun.lbl(MovComun.MEDIOS, m.medio_pago))}</td>
+                        <td class="n">${_money(n)}</td><td class="n">${_money(_num(m.monto_mano_obra) - n)}</td>
+                        <td class="n">${_money(m.monto_mano_obra)}</td></tr>`;
+                }).join('')}</tbody>
+                <tfoot><tr><td colspan="3">${filas.length} ${filas.length === 1 ? 'trabajo' : 'trabajos'}</td>
+                    <td class="n">${_money(sNeto)}</td><td class="n">${_money(sMo - sNeto)}</td>
+                    <td class="n">${_money(sMo)}</td></tr></tfoot>
+            </table>
+            <table class="liq">
+                <tr><td>Base de cálculo (${esc(base)})</td>
+                    <td class="n">${_money(c.base === 'neto' ? p.mo_neto : p.mo)}</td></tr>
+                <tr><td>Comisión ${p.pct != null ? esc(p.pct) + '%' : '(sin %)'}</td><td class="n">${_money(p.comision)}</td></tr>
+                ${ajuste ? `<tr><td>Ajuste${p.ajuste_motivo ? ` — ${esc(p.ajuste_motivo)}` : ''}</td>
+                    <td class="n">${ajuste < 0 ? '−' : '+'}${_money(Math.abs(ajuste))}</td></tr>` : ''}
+                <tr class="tp"><td>TOTAL A PAGAR</td><td class="n">${_money(p.total_pagar)}</td></tr>
+            </table>
+            <div class="nota">${pagado
+                ? `Pagado el ${esc(fmtFecha(p.fecha_pago))} · ${esc(_lblPago(p.medio_pago))}`
+                : 'Pago pendiente'}</div>
+            ${cuadra ? '' : '<div class="nota">Atención: el detalle de trabajos no coincide con las cifras congeladas del cierre.</div>'}
+            <div class="firmas"><div>Recibí conforme — ${esc(p.tecnico_nombre)}</div><div>Entregó (encargado)</div></div>
+        </div>`;
+    }
+
+    /** Imprime el comprobante de uno o de todos los técnicos del cierre (uno por hoja). */
+    async function _imprimirTecnicos(c, pagos) {
+        let por;
+        try { por = await _traerTrabajos(c); }
+        catch (err) { console.error('[CierreSemanal] trabajos:', err); avisar('No se pudo cargar el detalle de trabajos', 'error'); return; }
+        MovComun.imprimir(pagos.length === 1 ? `Comprobante ${pagos[0].tecnico_nombre}` : 'Comprobantes de pago',
+            pagos.map(p => _hojaTecnico(c, p, por.get(p.tecnico_id) || [])).join(''));
     }
 
     return { actualizar, estadoDe, abrir, ver };
