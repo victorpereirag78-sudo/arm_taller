@@ -23,10 +23,12 @@ const ModuloDashboard = (() => {
     };
 
     const MAX_CIERRES_AVISO = 4;   // cierres que lista el aviso de pagos pendientes
+    const SEMANAS_ATRAS = 3;       // cuántas semanas anteriores revisa el aviso de "semana sin cerrar"
 
     let _data = null;
     let _ordenes = [];
-    let _pagosPend = [];   // cierres con pagos de técnicos sin pagar (sql/58)
+    // Aviso de pagos a técnicos (sql/58): cierres con pagos sin hacer + semanas que ya se pueden cerrar y no se han cerrado
+    let _aviso = { pendientes: [], porCerrar: [] };
     let _modoTop = 'unidades';
     let _resizeT = null;
     let _iniciado = false;
@@ -61,7 +63,7 @@ const ModuloDashboard = (() => {
         if (btn) btn.disabled = true;
         try {
             const eid = window.appData.usuario.empresa_id;
-            const [res, ots, pagos] = await Promise.all([
+            const [res, ots, aviso] = await Promise.all([
                 db.rpc('fn_dashboard_taller', { p_empresa_id: eid }),
                 db.from('taller_ordenes')
                   .select('numero, estado, motivo_ingreso, fecha_ingreso, taller_vehiculos(patente, marca, modelo), taller_clientes(nombre)')
@@ -69,7 +71,7 @@ const ModuloDashboard = (() => {
                   .not('estado', 'in', '("entregada","anulada","rechazado")')
                   .order('fecha_ingreso', { ascending: false })
                   .limit(8),
-                _traerPagosPendientes()
+                _traerAviso()
             ]);
             if (res.error) throw res.error;
             if (!res.data?.ok) throw new Error(res.data?.error || 'Sin datos');
@@ -77,7 +79,7 @@ const ModuloDashboard = (() => {
 
             _data = res.data;
             _ordenes = ots.data || [];
-            _pagosPend = pagos;
+            _aviso = aviso;
             _render();
         } catch (err) {
             console.error('[Dashboard]', err);
@@ -149,22 +151,100 @@ const ModuloDashboard = (() => {
         }
     }
 
-    /** Al volver al Dashboard (ya iniciado) se pone al día solo el aviso: se pudo pagar en el Resumen semanal. */
+    // Semanas que ya se pueden cerrar (la semana termina hoy o antes) y no tienen cierre.
+    // Revisa la semana en curso y SEMANAS_ATRAS anteriores, con el día de inicio que
+    // configura el taller. Solo avisa si el taller ya usa cierres (tiene al menos uno):
+    // quien nunca cerró una semana no tiene nada "atrasado". Una semana sin trabajos,
+    // o sin comisión que pagar, no cuenta. La comisión es una estimación (fn_resumen_movimientos).
+    async function _traerSemanasPorCerrar() {
+        if (!_puede('panel-resumen-semanal') || typeof MovComun === 'undefined') return [];
+        try {
+            const eid = window.appData.usuario.empresa_id;
+            const cfg = await MovComun.config();
+            const hoy = MovComun.hoy();
+            const actual = MovComun.rangoSemana(hoy, cfg.semana_inicio);
+
+            const candidatas = [];
+            for (let i = 0; i <= SEMANAS_ATRAS; i++) {
+                const desde = MovComun.sumarDias(actual.desde, -7 * i);
+                const hasta = MovComun.sumarDias(desde, 6);
+                if (hasta <= hoy) candidatas.push({ desde, hasta });
+            }
+            if (!candidatas.length) return [];
+
+            const [alguno, vigentes] = await Promise.all([
+                db.from('taller_cierres_semanales').select('id').eq('empresa_id', eid).limit(1),
+                db.from('taller_cierres_semanales').select('desde, hasta')
+                  .eq('empresa_id', eid).eq('estado', 'cerrado')
+                  .gte('hasta', candidatas[candidatas.length - 1].desde)
+            ]);
+            if (alguno.error) throw alguno.error;
+            if (vigentes.error) throw vigentes.error;
+            if (!alguno.data?.length) return [];
+
+            const sinCierre = candidatas.filter(w =>
+                !(vigentes.data || []).some(c => c.desde <= w.hasta && c.hasta >= w.desde));
+            const resumenes = await Promise.all(sinCierre.map(w =>
+                db.rpc('fn_resumen_movimientos', { p_empresa_id: eid, p_desde: w.desde, p_hasta: w.hasta })));
+
+            return sinCierre.map((w, i) => {
+                const r = resumenes[i];
+                if (r.error || !r.data?.ok) return null;
+                const comisiones = Number(r.data.comisiones) || 0;
+                if (comisiones <= 0) return null;
+                const tecnicos = (r.data.tecnicos || [])
+                    .filter(t => Number(t.n) > 0)
+                    .map(t => ({ nombre: t.nombre, comision: t.comision == null ? null : Number(t.comision) }))
+                    .filter(t => t.comision == null || t.comision > 0);
+                return { ...w, comisiones, tecnicos };
+            }).filter(Boolean).sort((a, b) => (a.desde < b.desde ? -1 : 1));
+        } catch (err) {
+            console.warn('[Dashboard] Semanas por cerrar no disponibles:', err.message);
+            return [];
+        }
+    }
+
+    async function _traerAviso() {
+        const [pendientes, porCerrar] = await Promise.all([_traerPagosPendientes(), _traerSemanasPorCerrar()]);
+        return { pendientes, porCerrar };
+    }
+
+    /** Al volver al Dashboard (ya iniciado) se pone al día solo el aviso: se pudo pagar o cerrar en el Resumen semanal. */
     async function refrescarAviso() {
         if (!_data || !document.getElementById('dsh-aviso')) return;
-        _pagosPend = await _traerPagosPendientes();
+        _aviso = await _traerAviso();
         const el = document.getElementById('dsh-aviso');
         if (el) el.innerHTML = _avisoPagos();
     }
 
     function _avisoPagos() {
-        if (!_pagosPend.length) return '';
-        const pagos = _pagosPend.flatMap(c => c.pagos);
-        const total = pagos.reduce((s, p) => s + (Number(p.total_pagar) || 0), 0);
-        const tecnicos = new Set(pagos.map(p => p.tecnico_id)).size;
-        const nCierres = _pagosPend.length;
-        const lista = _pagosPend.slice(0, MAX_CIERRES_AVISO);
-        const resto = nCierres - lista.length;
+        const { pendientes, porCerrar } = _aviso;
+        if (!pendientes.length && !porCerrar.length) return '';
+
+        const pagos = pendientes.flatMap(c => c.pagos);
+        const totalPend = pagos.reduce((s, p) => s + (Number(p.total_pagar) || 0), 0);
+        const totalEst = porCerrar.reduce((s, w) => s + w.comisiones, 0);
+        const lista = pendientes.slice(0, MAX_CIERRES_AVISO);
+        const resto = pendientes.length - lista.length;
+
+        const partes = [];
+        if (pagos.length) partes.push(`${_n(pagos.length)} ${pagos.length === 1 ? 'pago pendiente' : 'pagos pendientes'}`);
+        if (porCerrar.length) partes.push(`${_n(porCerrar.length)} ${porCerrar.length === 1 ? 'semana por cerrar' : 'semanas por cerrar'}`);
+
+        const bloquesCerrar = porCerrar.map(w => `
+            <div class="dsh-aviso-cierre">
+                <div class="dsh-aviso-cab">
+                    <span>
+                        <strong>Semana ${esc(_fechaCorta(w.desde))} – ${esc(_fechaCorta(w.hasta))}</strong>
+                        <span class="dsh-aviso-edad">${w.hasta === _data.hoy ? 'termina hoy' : esc(_terminoHace(w.hasta))} · sin cerrar · comisiones estimadas</span>
+                    </span>
+                    <button type="button" class="dsh-link" data-cerrar="${esc(w.desde)}" data-hasta="${esc(w.hasta)}">Cerrar y pagar →</button>
+                </div>
+                <div class="dsh-aviso-pagos">${w.tecnicos.map(t => t.comision == null
+                    ? `<span>${esc(t.nombre)} <em>sin % de comisión</em></span>`
+                    : `<span>${esc(t.nombre)} <b>${fmtCLP(t.comision)}</b></span>`).join('')}
+                </div>
+            </div>`).join('');
 
         const bloques = lista.map(c => `
             <div class="dsh-aviso-cierre">
@@ -184,15 +264,12 @@ const ModuloDashboard = (() => {
         <section class="dsh-aviso" aria-label="Pagos pendientes a técnicos">
             <div class="dsh-aviso-resumen">
                 <div class="dsh-aviso-titulo">⚠ Pagos pendientes a técnicos</div>
-                <div class="dsh-aviso-monto">${fmtCLP(total)}</div>
-                <div class="dsh-aviso-sub">
-                    ${_n(pagos.length)} ${pagos.length === 1 ? 'pago' : 'pagos'} ·
-                    ${_n(tecnicos)} ${tecnicos === 1 ? 'técnico' : 'técnicos'} ·
-                    ${_n(nCierres)} ${nCierres === 1 ? 'cierre' : 'cierres'}
-                </div>
+                <div class="dsh-aviso-monto">${totalEst > 0 ? '≈ ' : ''}${fmtCLP(totalPend + totalEst)}</div>
+                <div class="dsh-aviso-sub">${partes.join(' · ')}${totalEst > 0 ? ` <span>· incluye ${fmtCLP(totalEst)} estimados</span>` : ''}</div>
             </div>
             <div class="dsh-aviso-detalle">
                 ${bloques}
+                ${bloquesCerrar}
                 ${resto > 0 ? `<div class="dsh-pie">Y ${_n(resto)} ${resto === 1 ? 'cierre más' : 'cierres más'} ·
                     ${_linkPanel('panel-resumen-semanal', 'Ver Resumen semanal →')}</div>` : ''}
             </div>
@@ -672,8 +749,19 @@ const ModuloDashboard = (() => {
         }
         const cierre = e.target.closest('[data-cierre]');
         if (cierre) { _abrirCierre(cierre.dataset.cierre); return; }
+        const cerrar = e.target.closest('[data-cerrar]');
+        if (cerrar) { _cerrarSemana(cerrar.dataset.cerrar, cerrar.dataset.hasta); return; }
         const ir = e.target.closest('[data-ir]');
         if (ir && typeof mostrarPanel === 'function') mostrarPanel(ir.dataset.ir);
+    }
+
+    /** Lleva al Resumen semanal en esa semana y abre «Cerrar y pagar semana». */
+    async function _cerrarSemana(desde, hasta) {
+        if (typeof mostrarPanel !== 'function' || typeof ModuloResumenSemanal === 'undefined'
+            || typeof ModuloCierreSemanal === 'undefined') return;
+        mostrarPanel('panel-resumen-semanal');
+        await ModuloResumenSemanal.irASemana(desde, hasta);
+        ModuloCierreSemanal.abrir();
     }
 
     /** Lleva al Resumen semanal y abre el cierre con pagos pendientes para pagarlo ahí mismo. */

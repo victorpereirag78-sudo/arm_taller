@@ -14,6 +14,8 @@ const ModuloResumenSemanal = (() => {
     let _hasta = null;
     let _cfg   = { semana_inicio: 6, comision_base: 'neto' };
     let _data  = null;
+    let _listo = false;      // true cuando la pantalla ya está armada
+    let _pendiente = null;   // semana pedida por otro panel (Dashboard) antes de que el módulo arrancara
 
     const _num = MovComun.num;
     const _$ = (id) => document.getElementById(id);
@@ -24,7 +26,9 @@ const ModuloResumenSemanal = (() => {
         if (!cont) return;
 
         _cfg = await MovComun.config(true);
-        const r = MovComun.rangoSemana(MovComun.hoy(), _cfg.semana_inicio);
+        const pedido = _pendiente;
+        _pendiente = null;
+        const r = pedido || MovComun.rangoSemana(MovComun.hoy(), _cfg.semana_inicio);
         _desde = r.desde; _hasta = r.hasta;
 
         cont.innerHTML = `
@@ -55,7 +59,18 @@ const ModuloResumenSemanal = (() => {
         _$('rs-imprimir').addEventListener('click', _imprimirResumen);
         _$('rs-cerrar').addEventListener('click', () => ModuloCierreSemanal.abrir());
 
-        await recargar();
+        _listo = true;
+        try { await recargar(); }
+        finally { pedido?.listo?.(); }
+    }
+
+    /** Muestra una semana concreta (la usa el Dashboard). Resuelve cuando ya cargó, incluso si el módulo aún no había arrancado. */
+    function irASemana(desde, hasta) {
+        if (!_listo) {
+            return new Promise(listo => { _pendiente = { desde, hasta, listo }; });
+        }
+        _desde = desde; _hasta = hasta;
+        return recargar();
     }
 
     // ── Rango ─────────────────────────────────────────────────────
@@ -493,6 +508,6 @@ const ModuloResumenSemanal = (() => {
         MovComun.imprimir('Resumen de movimientos', cuerpo);
     }
 
-    return { init, recargar };
+    return { init, recargar, irASemana };
 
 })();

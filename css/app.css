@@ -1715,6 +1715,7 @@ input::-webkit-list-button { color: var(--text-primary, #f0f4ff); }
     font-size: 0.78rem; color: var(--text-secondary);
 }
 .dsh-aviso-pagos b { margin-left: 0.25rem; color: var(--text-primary); font-family: var(--font-mono); font-weight: 500; }
+.dsh-aviso-pagos em { margin-left: 0.25rem; font-size: 0.72rem; font-style: normal; color: var(--text-muted); }
 @media (max-width: 760px) {
     .dsh-aviso { grid-template-columns: minmax(0, 1fr); padding: 0.8rem 0.85rem; }
     .dsh-aviso-monto { font-size: 1.3rem; }
