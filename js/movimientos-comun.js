@@ -1,7 +1,8 @@
 // ================================================================
 // movimientos-comun.js — Piezas compartidas de Control de movimientos,
 // Resumen semanal y Trabajos (medios de pago, fechas y semana, config).
-// Cargar antes de modulo-trabajos / modulo-movimientos / modulo-resumen-semanal.
+// Cargar antes de modulo-trabajos / modulo-movimientos / modulo-resumen-semanal
+// y de modulo-aceite / modulo-resumen-aceite.
 // ================================================================
 
 const MovComun = (() => {
@@ -60,18 +61,36 @@ const MovComun = (() => {
         return `${DIAS[d.getDay()].slice(0, 3)} ${fmtFecha(s)}`;
     }
 
-    // ── Configuración del taller (día de inicio de semana, base de comisión) ──
-    const CFG_DEFAULT = { semana_inicio: 6, comision_base: 'neto' };   // sábado, sobre neto
+    /** Suma meses a una fecha ISO; si el día no existe en el mes destino, queda el último día. */
+    function sumarMeses(s, n) {
+        const d = aFecha(s);
+        const dia = d.getDate();
+        d.setDate(1);
+        d.setMonth(d.getMonth() + n);
+        const ultimo = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+        d.setDate(Math.min(dia, ultimo));
+        return iso(d);
+    }
+
+    // ── Configuración del taller ──────────────────────────────────
+    // Día de inicio de semana y base de comisión (sql/54); cada cuánto se
+    // recomienda el próximo cambio de aceite (sql/56). Se lee con select('*')
+    // para que un taller sin sql/56 siga funcionando con los valores por defecto.
+    const CFG_DEFAULT = {
+        semana_inicio: 6, comision_base: 'neto',          // sábado, sobre neto
+        aceite_cada_km: 10000, aceite_cada_meses: 6
+    };
     let _cfg = null;
 
     async function config(forzar = false) {
         if (_cfg && !forzar) return _cfg;
         try {
             const { data, error } = await db.from('taller_config_movimientos')
-                .select('semana_inicio, comision_base')
+                .select('*')
                 .eq('empresa_id', window.appData.usuario.empresa_id).maybeSingle();
             if (error) throw error;
-            _cfg = { ...CFG_DEFAULT, ...(data || {}) };
+            _cfg = { ...CFG_DEFAULT };
+            Object.keys(CFG_DEFAULT).forEach(k => { if (data && data[k] != null) _cfg[k] = data[k]; });
         } catch (err) {
             console.warn('[Movimientos] config:', err.message);
             _cfg = { ...CFG_DEFAULT };
@@ -79,18 +98,45 @@ const MovComun = (() => {
         return _cfg;
     }
 
+    /** Guarda solo lo que se indica; los intervalos de aceite se escriben únicamente si vienen en `parcial`. */
     async function guardarConfig(parcial) {
+        const actual = await config();
         const fila = {
             empresa_id: window.appData.usuario.empresa_id,
-            ...(await config()), ...parcial,
+            semana_inicio: actual.semana_inicio,
+            comision_base: actual.comision_base,
+            ...parcial,
             updated_at: new Date().toISOString()
         };
         const { error } = await db.from('taller_config_movimientos')
             .upsert(fila, { onConflict: 'empresa_id' });
         if (error) throw error;
-        _cfg = { semana_inicio: fila.semana_inicio, comision_base: fila.comision_base };
+        _cfg = { ...actual, ...parcial };
         return _cfg;
     }
+
+    // ── Productos de aceite ───────────────────────────────────────
+    /** Viscosidad SAE que aparece en el nombre ("Aceite sintético 5W30" → "5W30"). */
+    function viscosidadDe(texto) {
+        const m = /\b(\d{1,2}W-?\d{2})\b/i.exec(texto || '');
+        return m ? m[1].toUpperCase().replace('-', '') : '';
+    }
+
+    /** Litros que contienen `cant` unidades del producto: por litro vale 1 L; un bidón, la capacidad de su nombre. */
+    function litrosDe(rep, cant) {
+        const q = num(cant);
+        if (!rep || q <= 0) return 0;
+        if (String(rep.unidad || '').toLowerCase().startsWith('lit')) return q;
+        const m = /(\d+(?:[.,]\d+)?)\s*(?:l|lt|lts|litros?)\b/i.exec(rep.nombre || '');
+        return m ? q * parseFloat(m[1].replace(',', '.')) : 0;
+    }
+
+    const esAceite = (r) => /aceite/i.test(r.nombre || '') || !!viscosidadDe(r.nombre)
+        || /^ace/i.test(r.codigo || '');
+    const esFiltro = (r) => /filtro/i.test(r.nombre || '') || /filtro/i.test(r.categoria || '');
+
+    /** Número con separador de miles chileno: 82300 → "82.300". */
+    const fmtNum = (n, dec = 0) => Number(n || 0).toLocaleString('es-CL', { maximumFractionDigits: dec });
 
     // ── Datos de apoyo ────────────────────────────────────────────
     async function tecnicos() {
@@ -108,6 +154,9 @@ const MovComun = (() => {
     }
     function usaInventario() {
         return moduloHabilitado('inventario', window.appData.empresa?.modulos_activos);
+    }
+    function usaMantenciones() {
+        return moduloHabilitado('mantenciones', window.appData.empresa?.modulos_activos);
     }
 
     /** Caja abierta del taller (o null). Solo se consulta si el módulo Caja está activo. */
@@ -153,9 +202,10 @@ const MovComun = (() => {
 
     return {
         MEDIOS, CATEGORIAS, CARGOS_TECNICO, DIAS,
-        lbl, num, neto,
-        iso, aFecha, hoy, sumarDias, diasEntre, inicioSemana, rangoSemana, fmtDiaLargo,
-        config, guardarConfig, tecnicos, usaCaja, usaInventario, cajaAbierta, imprimir
+        lbl, num, neto, fmtNum,
+        iso, aFecha, hoy, sumarDias, sumarMeses, diasEntre, inicioSemana, rangoSemana, fmtDiaLargo,
+        viscosidadDe, litrosDe, esAceite, esFiltro,
+        config, guardarConfig, tecnicos, usaCaja, usaInventario, usaMantenciones, cajaAbierta, imprimir
     };
 
 })();

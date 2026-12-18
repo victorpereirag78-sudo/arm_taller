@@ -161,6 +161,14 @@ const MODULOS_CATALOGO = {
         paneles: ['panel-movimientos', 'panel-resumen-semanal', 'panel-trabajos']
     },
 
+    aceite: {
+        nombre: 'Aceite express',
+        icono: '🛢',
+        descripcion: 'Cambio de aceite y filtros en un solo registro (litros, viscosidad, km y próximo cambio) y resumen semanal de aceite por técnico.',
+        plan: 'profesional', requiere: ['movimientos', 'inventario'], estado: 'ok',
+        paneles: ['panel-aceite', 'panel-resumen-aceite']
+    },
+
     agenda: {
         nombre: 'Agenda de citas',
         icono: '📅',
@@ -248,7 +256,7 @@ const ROL_MODULOS = {
         'panel-ventas', 'panel-caja', 'panel-cxc', 'panel-inventario',
         'panel-proveedores', 'panel-compras', 'panel-cxp', 'panel-gastos',
         'panel-empleados', 'panel-comisiones',
-        'panel-movimientos', 'panel-resumen-semanal', 'panel-trabajos',
+        'panel-movimientos', 'panel-aceite', 'panel-resumen-semanal', 'panel-resumen-aceite', 'panel-trabajos',
         'panel-reportes', 'panel-dte',
         'panel-taller', 'panel-usuarios', 'panel-modulos', 'panel-importador'
     ],
@@ -256,12 +264,12 @@ const ROL_MODULOS = {
         'panel-dashboard', 'panel-recepcion', 'panel-ordenes', 'panel-presupuestos',
         'panel-clientes', 'panel-vehiculos', 'panel-agenda', 'panel-mantenciones',
         'panel-inventario', 'panel-empleados', 'panel-comisiones', 'panel-gastos', 'panel-reportes',
-        'panel-movimientos', 'panel-resumen-semanal', 'panel-trabajos'
+        'panel-movimientos', 'panel-aceite', 'panel-resumen-semanal', 'panel-resumen-aceite', 'panel-trabajos'
     ],
     'recepcion': [
         'panel-dashboard', 'panel-recepcion', 'panel-ordenes', 'panel-presupuestos',
         'panel-clientes', 'panel-vehiculos', 'panel-agenda', 'panel-mantenciones',
-        'panel-movimientos'
+        'panel-movimientos', 'panel-aceite'
     ],
     'mecanico': [
         'panel-ordenes'
@@ -275,11 +283,11 @@ const ROL_MODULOS = {
     ],
     'cajero': [
         'panel-dashboard', 'panel-caja', 'panel-ventas', 'panel-cxc', 'panel-clientes',
-        'panel-movimientos'
+        'panel-movimientos', 'panel-aceite'
     ],
     'contador': [
         'panel-dashboard', 'panel-caja', 'panel-cxc', 'panel-cxp', 'panel-gastos',
-        'panel-compras', 'panel-comisiones', 'panel-resumen-semanal', 'panel-reportes', 'panel-dte'
+        'panel-compras', 'panel-comisiones', 'panel-resumen-semanal', 'panel-resumen-aceite', 'panel-reportes', 'panel-dte'
     ],
     'lector': [
         'panel-dashboard', 'panel-ordenes', 'panel-clientes', 'panel-vehiculos',
@@ -320,7 +328,9 @@ const PANEL_INFO = {
     'panel-empleados':    { titulo: 'Empleados',          tag: 'clientes',   label: 'PERSONAL'  },
     'panel-comisiones':   { titulo: 'Comisiones',         tag: 'ventas',     label: 'PERSONAL'  },
     'panel-movimientos':  { titulo: 'Control de movimientos', tag: 'ventas', label: 'DIARIO'    },
+    'panel-aceite':       { titulo: 'Aceite express',     tag: 'ventas',     label: 'ACEITE'    },
     'panel-resumen-semanal': { titulo: 'Resumen semanal', tag: 'ventas',     label: 'PAGO SEMANAL' },
+    'panel-resumen-aceite': { titulo: 'Resumen de aceite', tag: 'ventas',     label: 'PAGO SEMANAL' },
     'panel-trabajos':     { titulo: 'Trabajos',           tag: 'ordenes',    label: 'CATÁLOGO'  },
     'panel-reportes':     { titulo: 'Reportes',           tag: 'admin',      label: 'ANÁLISIS'  },
     'panel-dte':          { titulo: 'Facturación',        tag: 'ventas',     label: 'SII'       },
